@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JurisERP — Gestão de Processos</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/tabler-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{--sidebar-w:220px;--topbar-h:56px;--bg:#0f1117;--bg2:#161922;--bg3:#1e2130;--card:#1e2130;--border:rgba(255,255,255,0.08);--text:#e8eaf0;--muted:#8b90a0;--accent:#5b6af0;--accent2:#7b89f4;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;--teal:#14b8a6;--purple:#a855f7;--radius:10px;--radius-sm:6px;--font:'Inter',system-ui,sans-serif;}
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;overflow:hidden;}
+  #app{display:flex;height:100vh;}
+  /* Setup screen */
+  #setup-screen{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;align-items:center;justify-content:center;}
+  .setup-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:40px;width:520px;max-width:95vw;}
+  .setup-logo{display:flex;align-items:center;gap:12px;margin-bottom:28px;}
+  .setup-logo-icon{width:44px;height:44px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;}
+  .setup-title{font-size:20px;font-weight:700;}
+  .setup-sub{font-size:12px;color:var(--muted);margin-top:2px;}
+  .setup-step{background:var(--bg3);border-radius:var(--radius);padding:16px;margin-bottom:14px;}
+  .setup-step-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;background:var(--accent);border-radius:50%;font-size:11px;font-weight:700;color:#fff;margin-right:8px;}
+  .setup-step-title{font-size:13px;font-weight:600;margin-bottom:10px;}
+  .setup-step p{font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:10px;}
+  .setup-step code{background:rgba(91,106,240,0.15);color:var(--accent2);padding:2px 6px;border-radius:4px;font-family:monospace;font-size:11px;}
+  .copy-btn{background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--muted);padding:4px 10px;font-size:11px;cursor:pointer;margin-left:8px;}
+  .copy-btn:hover{border-color:var(--accent);color:var(--accent2);}
+  /* Sidebar */
+  #sidebar{width:var(--sidebar-w);background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;}
+  .logo{padding:18px 16px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);}
+  .logo-icon{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;color:#fff;}
+  .logo-text{font-size:15px;font-weight:700;color:var(--text);}
+  .logo-sub{font-size:10px;color:var(--muted);margin-top:1px;}
+  .db-status{font-size:10px;padding:2px 8px;border-radius:20px;margin-left:auto;}
+  .db-status.ok{background:rgba(34,197,94,0.15);color:var(--green);}
+  .db-status.err{background:rgba(239,68,68,0.15);color:var(--red);}
+  .nav-section{padding:12px 10px 4px;}
+  .nav-label{font-size:10px;color:var(--muted);font-weight:600;letter-spacing:0.08em;text-transform:uppercase;padding:0 6px 6px;}
+  .nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;color:var(--muted);transition:all 0.15s;margin-bottom:1px;font-size:13px;}
+  .nav-item:hover{background:rgba(255,255,255,0.05);color:var(--text);}
+  .nav-item.active{background:rgba(91,106,240,0.18);color:var(--accent2);}
+  .nav-item i{font-size:17px;flex-shrink:0;}
+  .badge{background:var(--red);color:#fff;font-size:9px;font-weight:700;border-radius:10px;padding:1px 5px;margin-left:auto;}
+  .badge.green{background:var(--green);}
+  .badge.amber{background:var(--amber);color:#000;}
+  /* Main */
+  #main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+  #topbar{height:var(--topbar-h);background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0;}
+  #page-title{font-size:16px;font-weight:600;}
+  .topbar-spacer{flex:1;}
+  .search-box{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);display:flex;align-items:center;gap:8px;padding:0 10px;height:34px;width:220px;}
+  .search-box input{background:none;border:none;color:var(--text);font-size:12px;outline:none;width:100%;}
+  .search-box i{color:var(--muted);font-size:15px;}
+  .btn{display:flex;align-items:center;gap:6px;padding:0 14px;height:34px;border-radius:var(--radius-sm);font-size:12px;font-weight:500;cursor:pointer;border:none;transition:all 0.15s;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:hover{background:var(--accent2);}
+  .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border);}
+  .btn-ghost:hover{background:var(--bg3);color:var(--text);}
+  .avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;cursor:pointer;position:relative;}
+  #content{flex:1;overflow-y:auto;padding:20px;}
+  /* Cards */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;}
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+  .kpi-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:16px;}
+  .kpi-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:10px;}
+  .kpi-val{font-size:26px;font-weight:700;line-height:1;margin-bottom:4px;}
+  .kpi-label{font-size:11px;color:var(--muted);font-weight:500;}
+  .kpi-trend{font-size:11px;margin-top:6px;}
+  .section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .section-title{font-size:14px;font-weight:600;}
+  .table-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;}
+  th{background:var(--bg3);color:var(--muted);font-size:10.5px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;padding:9px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+  td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text);vertical-align:middle;}
+  tr:hover td{background:rgba(255,255,255,0.02);}
+  .tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10.5px;font-weight:500;white-space:nowrap;}
+  .tag-blue{background:rgba(91,106,240,0.18);color:#8b97ff;}
+  .tag-green{background:rgba(34,197,94,0.15);color:#4ade80;}
+  .tag-red{background:rgba(239,68,68,0.15);color:#f87171;}
+  .tag-amber{background:rgba(245,158,11,0.15);color:#fbbf24;}
+  .tag-gray{background:rgba(139,144,160,0.15);color:var(--muted);}
+  .tag-purple{background:rgba(168,85,247,0.15);color:#c084fc;}
+  .tag-teal{background:rgba(20,184,166,0.15);color:#2dd4bf;}
+  .dias-crit{color:var(--red);font-weight:700;}
+  .dias-warn{color:var(--amber);font-weight:600;}
+  .dias-ok{color:var(--green);}
+  .action-btn{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;border-radius:4px;}
+  .action-btn:hover{background:var(--bg3);color:var(--text);}
+  .tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:18px;}
+  .tab{padding:10px 16px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all 0.15s;}
+  .tab.active{color:var(--accent2);border-bottom-color:var(--accent);}
+  .tab:hover{color:var(--text);}
+  /* Modal */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;display:none;align-items:center;justify-content:center;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--bg2);border:1px solid var(--border);border-radius:12px;width:680px;max-height:90vh;overflow-y:auto;}
+  .modal-header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px 14px;border-bottom:1px solid var(--border);}
+  .modal-header h3{font-size:15px;font-weight:600;}
+  .modal-body{padding:22px;}
+  .modal-footer{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+  .form-row.triple{grid-template-columns:1fr 1fr 1fr;}
+  .form-row.full{grid-template-columns:1fr;}
+  .form-group{display:flex;flex-direction:column;gap:5px;}
+  label{font-size:11px;color:var(--muted);font-weight:500;}
+  input,select,textarea{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:12px;padding:8px 10px;outline:none;font-family:var(--font);transition:border 0.15s;width:100%;}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent);}
+  select option{background:var(--bg3);}
+  textarea{resize:vertical;min-height:70px;}
+  /* AI Panel */
+  #ai-panel{width:320px;background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;}
+  .ai-header{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;}
+  .ai-header-icon{width:28px;height:28px;background:linear-gradient(135deg,#5b6af0,#a855f7);border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;}
+  .ai-header-text{font-size:13px;font-weight:600;}
+  .ai-header-sub{font-size:10px;color:var(--green);}
+  .ai-messages{flex:1;overflow-y:auto;padding:14px 14px 8px;display:flex;flex-direction:column;gap:10px;}
+  .ai-msg{border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5;max-width:100%;}
+  .ai-msg.assistant{background:var(--bg3);color:var(--text);border:1px solid var(--border);}
+  .ai-msg.user{background:rgba(91,106,240,0.2);color:var(--text);align-self:flex-end;max-width:90%;}
+  .ai-msg.loading{color:var(--muted);}
+  .ai-quick{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px;}
+  .ai-quick-btn{background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:5px 10px;font-size:11px;color:var(--muted);cursor:pointer;transition:all 0.15s;}
+  .ai-quick-btn:hover{border-color:var(--accent);color:var(--accent2);}
+  .ai-input-area{padding:10px 14px 14px;border-top:1px solid var(--border);}
+  .ai-input-wrap{display:flex;gap:8px;}
+  .ai-input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:12px;padding:8px 10px;outline:none;resize:none;height:38px;min-height:38px;font-family:var(--font);}
+  .ai-input:focus{border-color:var(--accent);}
+  .ai-send{background:var(--accent);border:none;border-radius:var(--radius-sm);color:#fff;padding:0 12px;cursor:pointer;font-size:16px;display:flex;align-items:center;}
+  .ai-send:hover{background:var(--accent2);}
+  .ai-send:disabled{opacity:0.5;cursor:not-allowed;}
+  .dot-anim span{animation:blink 1.4s infinite;}
+  .dot-anim span:nth-child(2){animation-delay:0.2s;}
+  .dot-anim span:nth-child(3){animation-delay:0.4s;}
+  @keyframes blink{0%,80%,100%{opacity:0.2}40%{opacity:1}}
+  .mini-chart{display:flex;align-items:flex-end;gap:4px;height:40px;margin-top:8px;}
+  .bar{background:var(--accent);border-radius:3px 3px 0 0;flex:1;opacity:0.7;transition:opacity 0.2s;}
+  .bar:hover{opacity:1;}
+  .sdot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px;}
+  ::-webkit-scrollbar{width:5px;height:5px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:10px;}
+  .filter-row{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+  .filter-select{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:6px 10px;font-size:12px;outline:none;cursor:pointer;}
+  .filter-select:focus{border-color:var(--accent);}
+  .page{display:none;}
+  .page.active{display:block;}
+  .progress-wrap{background:rgba(255,255,255,0.06);border-radius:4px;height:6px;margin-top:6px;}
+  .progress-bar{height:6px;border-radius:4px;background:var(--accent);}
+  a.proc-link{color:var(--accent2);text-decoration:none;font-size:11px;}
+  a.proc-link:hover{text-decoration:underline;}
+  .empty-state{text-align:center;padding:40px;color:var(--muted);}
+  .empty-state i{font-size:40px;opacity:0.3;display:block;margin-bottom:10px;}
+  .notification{position:fixed;top:16px;right:16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;font-size:12px;z-index:200;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform:translateX(120%);transition:transform 0.3s;}
+  .notification.show{transform:translateX(0);}
+  .notification.success{border-left:3px solid var(--green);}
+  .notification.error{border-left:3px solid var(--red);}
+  .spin{animation:spin 1s linear infinite;display:inline-block;}
+  @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+  .loading-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:50;display:none;align-items:center;justify-content:center;font-size:14px;color:var(--muted);}
+  .loading-overlay.show{display:flex;}
+</style>
+</head>
+<body>
+
+<!-- Setup Screen -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div class="setup-logo">
+      <div class="setup-logo-icon"><i class="ti ti-scale" aria-hidden="true"></i></div>
+      <div>
+        <div class="setup-title">JurisERP</div>
+        <div class="setup-sub">Configuração inicial do banco de dados</div>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="setup-step-title"><span class="setup-step-num">1</span>Crie sua conta gratuita no Supabase</div>
+      <p>Acesse <a href="https://supabase.com" target="_blank" style="color:var(--accent2)">supabase.com</a>, clique em <strong style="color:var(--text)">Start your project</strong> e crie um projeto chamado <code>juris-erp</code>. Escolha a região <strong style="color:var(--text)">South America (São Paulo)</strong> para melhor performance.</p>
+    </div>
+
+    <div class="setup-step">
+      <div class="setup-step-title"><span class="setup-step-num">2</span>Execute o SQL do banco</div>
+      <p>No painel do Supabase, vá em <strong style="color:var(--text)">SQL Editor → New query</strong>, cole o conteúdo do arquivo <code>supabase_schema.sql</code> (entregue junto com este app) e clique em <strong style="color:var(--text)">Run</strong>. Isso criará as tabelas e inserirá os dados de exemplo.</p>
+    </div>
+
+    <div class="setup-step">
+      <div class="setup-step-title"><span class="setup-step-num">3</span>Cole suas credenciais abaixo</div>
+      <p>No painel do Supabase, vá em <strong style="color:var(--text)">Project Settings → API</strong> e copie os valores abaixo:</p>
+      <div class="form-group" style="margin-bottom:10px">
+        <label>Project URL</label>
+        <input id="sb-url" placeholder="https://xxxxxxxxxxxx.supabase.co" autocomplete="off">
+      </div>
+      <div class="form-group" style="margin-bottom:14px">
+        <label>anon / public key</label>
+        <input id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." autocomplete="off">
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="connectSupabase()">
+        <i class="ti ti-plug-connected" aria-hidden="true"></i> Conectar ao Supabase
+      </button>
+      <div id="setup-error" style="color:var(--red);font-size:12px;margin-top:10px;display:none"></div>
+    </div>
+
+    <p style="font-size:11px;color:var(--muted);text-align:center;margin-top:8px">
+      <i class="ti ti-lock" aria-hidden="true"></i> Suas credenciais ficam salvas apenas no seu navegador (localStorage)
+    </p>
+  </div>
+</div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loading"><i class="ti ti-loader spin" style="font-size:32px;margin-right:12px" aria-hidden="true"></i> Carregando...</div>
+
+<!-- Main App (hidden until connected) -->
+<div id="app" style="display:none">
+
+  <div id="sidebar">
+    <div class="logo">
+      <div class="logo-icon"><i class="ti ti-scale" aria-hidden="true"></i></div>
+      <div>
+        <div class="logo-text">JurisERP</div>
+        <div class="logo-sub">Gestão de Processos</div>
+      </div>
+      <span class="db-status ok" id="db-badge">● BD</span>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Principal</div>
+      <div class="nav-item active" onclick="showPage('dashboard')"><i class="ti ti-layout-dashboard" aria-hidden="true"></i> Dashboard</div>
+      <div class="nav-item" onclick="showPage('processos')"><i class="ti ti-files" aria-hidden="true"></i> Processos <span class="badge" id="badge-proc">0</span></div>
+      <div class="nav-item" onclick="showPage('agenda')"><i class="ti ti-calendar" aria-hidden="true"></i> Agenda <span class="badge amber" id="badge-agenda">0</span></div>
+      <div class="nav-item" onclick="showPage('prazos')"><i class="ti ti-clock-exclamation" aria-hidden="true"></i> Prazos <span class="badge" id="badge-prazos">0</span></div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Cadastros</div>
+      <div class="nav-item" onclick="showPage('clientes')"><i class="ti ti-users" aria-hidden="true"></i> Clientes</div>
+      <div class="nav-item" onclick="showPage('financeiro')"><i class="ti ti-currency-dollar" aria-hidden="true"></i> Financeiro</div>
+      <div class="nav-item" onclick="showPage('movimentacoes')"><i class="ti ti-activity" aria-hidden="true"></i> Movimentações</div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Acesso Rápido</div>
+      <div class="nav-item" onclick="openLink('https://esaj.tjsp.jus.br')"><i class="ti ti-external-link" aria-hidden="true"></i> TJSP e-SAJ</div>
+      <div class="nav-item" onclick="openLink('https://pje.trf3.jus.br')"><i class="ti ti-external-link" aria-hidden="true"></i> TRF-3 PJe</div>
+      <div class="nav-item" onclick="openLink('https://consultaprocessual.tst.jus.br')"><i class="ti ti-external-link" aria-hidden="true"></i> TST Consulta</div>
+      <div class="nav-item" onclick="openLink('https://www.cnj.jus.br')"><i class="ti ti-external-link" aria-hidden="true"></i> CNJ</div>
+    </div>
+    <div class="nav-section" style="margin-top:auto">
+      <div class="nav-label">Sistema</div>
+      <div class="nav-item" onclick="showPage('config')"><i class="ti ti-settings" aria-hidden="true"></i> Configurações</div>
+      <div class="nav-item" onclick="disconnectDB()" style="color:var(--red)"><i class="ti ti-plug" aria-hidden="true"></i> Trocar banco</div>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="topbar">
+      <div id="page-title">Dashboard</div>
+      <div class="topbar-spacer"></div>
+      <div class="search-box">
+        <i class="ti ti-search" aria-hidden="true"></i>
+        <input type="text" placeholder="Buscar processo, parte..." id="global-search" oninput="globalSearch(this.value)">
+      </div>
+      <button class="btn btn-primary" onclick="showModal('novo-processo')"><i class="ti ti-plus" aria-hidden="true"></i> Novo Processo</button>
+      <div class="avatar" title="Sair" onclick="disconnectDB()">RM</div>
+    </div>
+
+    <div id="content">
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="page-dashboard">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(91,106,240,0.18);color:#8b97ff"><i class="ti ti-files" aria-hidden="true"></i></div>
+            <div class="kpi-val" id="kpi-total">—</div>
+            <div class="kpi-label">Total de Processos</div>
+            <div class="mini-chart"><div class="bar" style="height:50%"></div><div class="bar" style="height:65%"></div><div class="bar" style="height:80%"></div><div class="bar" style="height:100%"></div></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(245,158,11,0.18);color:#fbbf24"><i class="ti ti-loader" aria-hidden="true"></i></div>
+            <div class="kpi-val" id="kpi-ativos" style="color:#fbbf24">—</div>
+            <div class="kpi-label">Em Andamento</div>
+            <div class="kpi-trend" id="kpi-ativos-pct" style="color:var(--muted)"></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(239,68,68,0.18);color:#f87171"><i class="ti ti-alarm" aria-hidden="true"></i></div>
+            <div class="kpi-val" id="kpi-criticos" style="color:#f87171">—</div>
+            <div class="kpi-label">Prazos Críticos (7 dias)</div>
+            <div class="kpi-trend" style="color:var(--red)" id="kpi-crit-label"></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(34,197,94,0.18);color:#4ade80"><i class="ti ti-check" aria-hidden="true"></i></div>
+            <div class="kpi-val" id="kpi-encerrados" style="color:#4ade80">—</div>
+            <div class="kpi-label">Encerrados</div>
+            <div class="kpi-trend" id="kpi-enc-pct" style="color:var(--green)"></div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:14px;margin-bottom:20px">
+          <div class="card">
+            <div class="section-header">
+              <div class="section-title"><i class="ti ti-alarm" style="color:var(--red);margin-right:6px" aria-hidden="true"></i>Próximos Vencimentos</div>
+              <button class="btn btn-ghost" onclick="showPage('prazos')">Ver todos</button>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>Processo</th><th>Tipo</th><th>Prazo</th><th>Dias</th><th>Resp.</th></tr></thead><tbody id="dash-prazos"></tbody></table></div>
+          </div>
+          <div class="card">
+            <div class="section-header"><div class="section-title"><i class="ti ti-chart-bar" style="color:var(--accent2);margin-right:6px" aria-hidden="true"></i>Por Status</div></div>
+            <div id="status-chart"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-header"><div class="section-title"><i class="ti ti-activity" style="color:var(--teal);margin-right:6px" aria-hidden="true"></i>Últimas Movimentações</div></div>
+          <div class="table-wrap"><table><thead><tr><th>Data</th><th>Processo</th><th>Tipo</th><th>Descrição</th><th>Responsável</th></tr></thead><tbody id="dash-movs"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- PROCESSOS -->
+      <div class="page" id="page-processos">
+        <div class="section-header">
+          <div class="section-title">Todos os Processos</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-ghost" onclick="exportData()"><i class="ti ti-download" aria-hidden="true"></i> Exportar</button>
+            <button class="btn btn-primary" onclick="showModal('novo-processo')"><i class="ti ti-plus" aria-hidden="true"></i> Novo</button>
+          </div>
+        </div>
+        <div class="filter-row">
+          <select class="filter-select" onchange="renderProcessos()" id="f-status"><option value="">Todos os Status</option><option>Em Andamento</option><option>Aguardando</option><option>Suspenso</option><option>Encerrado</option><option>Arquivado</option></select>
+          <select class="filter-select" onchange="renderProcessos()" id="f-tipo"><option value="">Todos os Tipos</option><option>Trabalhista</option><option>Cível</option><option>Criminal</option><option>Tributário</option><option>Administrativo</option><option>Previdenciário</option><option>Família</option><option>Consumidor</option></select>
+          <select class="filter-select" onchange="renderProcessos()" id="f-prio"><option value="">Todas as Prioridades</option><option>🔴 Alta</option><option>🟡 Média</option><option>🟢 Baixa</option></select>
+          <select class="filter-select" onchange="renderProcessos()" id="f-resp"><option value="">Todos os Responsáveis</option></select>
+        </div>
+        <div class="card" style="padding:0"><div class="table-wrap"><table><thead><tr><th>Nº Processo</th><th>Parte Autora</th><th>Parte Ré</th><th>Tipo</th><th>Valor da Causa</th><th>Status</th><th>Prazo</th><th>Dias</th><th>Prioridade</th><th>Responsável</th><th>Fase</th><th>Ações</th></tr></thead><tbody id="proc-tbody"></tbody></table></div></div>
+      </div>
+
+      <!-- AGENDA -->
+      <div class="page" id="page-agenda">
+        <div class="section-header">
+          <div class="section-title">Agenda de Prazos e Audiências</div>
+          <button class="btn btn-primary" onclick="showModal('nova-agenda')"><i class="ti ti-plus" aria-hidden="true"></i> Novo Evento</button>
+        </div>
+        <div class="card" style="padding:0"><div class="table-wrap"><table><thead><tr><th>Data</th><th>Horário</th><th>Processo</th><th>Tipo</th><th>Local</th><th>Responsável</th><th>Dias</th><th>Status</th><th>Prep.</th><th>Ações</th></tr></thead><tbody id="agenda-tbody"></tbody></table></div></div>
+      </div>
+
+      <!-- PRAZOS -->
+      <div class="page" id="page-prazos">
+        <div class="section-header"><div class="section-title"><i class="ti ti-clock-exclamation" style="color:var(--red);margin-right:6px" aria-hidden="true"></i>Controle de Prazos</div></div>
+        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
+          <div class="kpi-card" style="border-left:3px solid var(--red)"><div class="kpi-val" style="color:var(--red)" id="p-crit">0</div><div class="kpi-label">Críticos (até 7 dias)</div></div>
+          <div class="kpi-card" style="border-left:3px solid var(--amber)"><div class="kpi-val" style="color:var(--amber)" id="p-atenc">0</div><div class="kpi-label">Atenção (8–15 dias)</div></div>
+          <div class="kpi-card" style="border-left:3px solid var(--green)"><div class="kpi-val" style="color:var(--green)" id="p-ok">0</div><div class="kpi-label">OK (mais de 15 dias)</div></div>
+        </div>
+        <div class="card" style="padding:0"><div class="table-wrap"><table><thead><tr><th>Urgência</th><th>Nº Processo</th><th>Parte</th><th>Tipo</th><th>Prazo</th><th>Dias Restantes</th><th>Responsável</th><th>Status</th><th>IA</th></tr></thead><tbody id="prazo-tbody"></tbody></table></div></div>
+      </div>
+
+      <!-- CLIENTES -->
+      <div class="page" id="page-clientes">
+        <div class="section-header">
+          <div class="section-title">Cadastro de Clientes</div>
+          <button class="btn btn-primary" onclick="showModal('novo-cliente')"><i class="ti ti-plus" aria-hidden="true"></i> Novo Cliente</button>
+        </div>
+        <div class="card" style="padding:0"><div class="table-wrap"><table><thead><tr><th>ID</th><th>Nome / Razão Social</th><th>CPF/CNPJ</th><th>Tipo</th><th>Contato</th><th>Advogado</th><th>Processos</th><th>Valor Total</th><th>Ações</th></tr></thead><tbody id="cli-tbody"></tbody></table></div></div>
+      </div>
+
+      <!-- FINANCEIRO -->
+      <div class="page" id="page-financeiro">
+        <div class="section-header">
+          <div class="section-title">Controle Financeiro</div>
+          <button class="btn btn-primary" onclick="showModal('novo-fin')"><i class="ti ti-plus" aria-hidden="true"></i> Novo Lançamento</button>
+        </div>
+        <div class="kpi-grid" style="margin-bottom:20px">
+          <div class="kpi-card"><div class="kpi-val" style="color:var(--green)" id="fin-honorarios">R$0</div><div class="kpi-label">Honorários Totais</div></div>
+          <div class="kpi-card"><div class="kpi-val" style="color:var(--red)" id="fin-custas">R$0</div><div class="kpi-label">Custas Processuais</div></div>
+          <div class="kpi-card"><div class="kpi-val" style="color:var(--amber)" id="fin-pendente">R$0</div><div class="kpi-label">Pendentes</div></div>
+          <div class="kpi-card"><div class="kpi-val" style="color:var(--accent2)" id="fin-total">R$0</div><div class="kpi-label">Total Geral</div></div>
+        </div>
+        <div class="card" style="padding:0"><div class="table-wrap"><table><thead><tr><th>Data</th><th>Processo</th><th>Cliente</th><th>Tipo</th><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Status</th><th>Ações</th></tr></thead><tbody id="fin-tbody"></tbody></table></div></div>
+      </div>
+
+      <!-- MOVIMENTAÇÕES -->
+      <div class="page" id="page-movimentacoes">
+        <div class="section-header">
+          <div class="section-title">Histórico de Movimentações</div>
+          <button class="btn btn-primary" onclick="showModal('nova-mov')"><i class="ti ti-plus" aria-hidden="true"></i> Nova Movimentação</button>
+        </div>
+        <div class="card" style="padding:0"><div class="table-wrap"><table><thead><tr><th>Data</th><th>Processo</th><th>Tipo</th><th>Descrição</th><th>Responsável</th><th>Valor</th><th>Ações</th></tr></thead><tbody id="mov-tbody"></tbody></table></div></div>
+      </div>
+
+      <!-- CONFIG -->
+      <div class="page" id="page-config">
+        <div class="section-header"><div class="section-title">Configurações do Escritório</div></div>
+        <div class="card">
+          <div class="form-row">
+            <div class="form-group"><label>Nome do Escritório</label><input id="cfg-nome" value="Escritório Jurídico XYZ"></div>
+            <div class="form-group"><label>Responsável Principal</label><input id="cfg-resp" value="Dr. Ricardo Mendes"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>OAB</label><input id="cfg-oab" value="OAB/SP 123.456"></div>
+            <div class="form-group"><label>CNPJ</label><input id="cfg-cnpj" value="00.000.000/0001-00"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Alerta Crítico (dias)</label><input type="number" id="cfg-crit" value="7"></div>
+            <div class="form-group"><label>Alerta Atenção (dias)</label><input type="number" id="cfg-atenc" value="15"></div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:4px">
+            <button class="btn btn-primary" onclick="saveConfig()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Salvar</button>
+            <button class="btn btn-ghost" onclick="exportData()"><i class="ti ti-download" aria-hidden="true"></i> Exportar JSON</button>
+            <button class="btn btn-ghost" onclick="loadAllData()"><i class="ti ti-refresh" aria-hidden="true"></i> Recarregar Dados</button>
+          </div>
+          <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Conexão atual com o banco de dados:</div>
+            <code style="font-size:11px;color:var(--accent2)" id="cfg-sb-url"></code>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- AI Panel -->
+  <div id="ai-panel">
+    <div class="ai-header">
+      <div class="ai-header-icon"><i class="ti ti-robot" aria-hidden="true"></i></div>
+      <div><div class="ai-header-text">Assistente Jurídico IA</div><div class="ai-header-sub">● Online</div></div>
+      <button class="action-btn" style="margin-left:auto" onclick="clearAI()" title="Limpar"><i class="ti ti-trash" aria-hidden="true"></i></button>
+    </div>
+    <div class="ai-messages" id="ai-msgs">
+      <div class="ai-msg assistant">Olá! Sou seu assistente jurídico com acesso à carteira de processos em tempo real. Como posso ajudar?</div>
+    </div>
+    <div class="ai-quick">
+      <button class="ai-quick-btn" onclick="aiQuick('Quais processos têm prazo vencendo esta semana?')">⚠️ Prazos urgentes</button>
+      <button class="ai-quick-btn" onclick="aiQuick('Analise o risco dos processos em andamento')">📊 Análise de risco</button>
+      <button class="ai-quick-btn" onclick="aiQuick('Quais são os processos de maior valor?')">💰 Maior valor</button>
+      <button class="ai-quick-btn" onclick="aiQuick('Resuma o status geral da carteira')">📋 Resumo geral</button>
+    </div>
+    <div class="ai-input-area">
+      <div class="ai-input-wrap">
+        <textarea class="ai-input" id="ai-input" placeholder="Pergunte sobre processos..." rows="1" onkeydown="aiKeydown(event)"></textarea>
+        <button class="ai-send" id="ai-send-btn" onclick="sendAI()" title="Enviar"><i class="ti ti-send" aria-hidden="true"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-novo-processo">
+  <div class="modal">
+    <div class="modal-header"><h3><i class="ti ti-file-plus" style="margin-right:6px" aria-hidden="true"></i><span id="proc-modal-title">Novo Processo</span></h3><button class="action-btn" onclick="closeModal('novo-processo')"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="np-edit-id">
+      <div class="form-row">
+        <div class="form-group"><label>Nº do Processo *</label><input id="np-num" placeholder="0000000-00.0000.0.00.0000"></div>
+        <div class="form-group"><label>Tipo de Ação *</label><select id="np-tipo"><option value="">Selecione</option><option>Trabalhista</option><option>Cível</option><option>Criminal</option><option>Tributário</option><option>Administrativo</option><option>Previdenciário</option><option>Família</option><option>Consumidor</option><option>Empresarial</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Parte Autora *</label><input id="np-autor" placeholder="Nome do autor"></div>
+        <div class="form-group"><label>Parte Ré *</label><input id="np-reu" placeholder="Nome do réu"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Vara / Tribunal</label><input id="np-vara" placeholder="Ex: 2ª Vara Cível SP"></div>
+        <div class="form-group"><label>Valor da Causa (R$)</label><input id="np-valor" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row triple">
+        <div class="form-group"><label>Status</label><select id="np-status"><option>Em Andamento</option><option>Aguardando</option><option>Suspenso</option><option>Encerrado</option><option>Arquivado</option></select></div>
+        <div class="form-group"><label>Prioridade</label><select id="np-prio"><option>🔴 Alta</option><option>🟡 Média</option><option>🟢 Baixa</option></select></div>
+        <div class="form-group"><label>Responsável *</label><select id="np-resp"><option>Dra. Ana Costa</option><option>Dr. Carlos Lima</option><option>Dra. Lucia Melo</option><option>Dr. Paulo Reis</option><option>Dra. Clara Rocha</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Prazo / Data Audiência</label><input id="np-prazo" type="date"></div>
+        <div class="form-group"><label>Fase Processual</label><select id="np-fase"><option value="">Selecione</option><option>Petição Inicial</option><option>Citação</option><option>Contestação</option><option>Réplica</option><option>Instrução</option><option>Audiência</option><option>Julgamento</option><option>Recurso</option><option>Execução</option><option>Transitado em Julgado</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Data de Distribuição</label><input id="np-dist" type="date"></div>
+        <div class="form-group"><label>Link CNJ / Tribunal</label><input id="np-link" placeholder="https://..."></div>
+      </div>
+      <div class="form-row full"><div class="form-group"><label>Observações</label><textarea id="np-obs" placeholder="Notas sobre o processo..."></textarea></div></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('novo-processo')">Cancelar</button>
+      <button class="btn btn-primary" id="proc-save-btn" onclick="saveProcesso()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Salvar Processo</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-nova-agenda">
+  <div class="modal">
+    <div class="modal-header"><h3><i class="ti ti-calendar-plus" style="margin-right:6px" aria-hidden="true"></i>Novo Evento / Prazo</h3><button class="action-btn" onclick="closeModal('nova-agenda')"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>Data *</label><input id="na-data" type="date"></div>
+        <div class="form-group"><label>Horário</label><input id="na-hora" type="time"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Nº Processo *</label><input id="na-proc" placeholder="0000000-00.0000.0.00.0000" list="proc-list"></div>
+        <div class="form-group"><label>Tipo de Evento *</label><select id="na-tipo"><option value="">Selecione</option><option>Audiência</option><option>Depoimento</option><option>Perícia</option><option>Prazo Contestação</option><option>Prazo Recurso</option><option>Reunião</option><option>Protocolo</option><option>Julgamento</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Parte</label><input id="na-parte" placeholder="Nome da parte"></div>
+        <div class="form-group"><label>Responsável</label><select id="na-resp"><option>Dra. Ana Costa</option><option>Dr. Carlos Lima</option><option>Dra. Lucia Melo</option><option>Dr. Paulo Reis</option><option>Dra. Clara Rocha</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Local / Virtual</label><input id="na-local" placeholder="Fórum ou link videoconf."></div>
+        <div class="form-group"><label>Link Reunião</label><input id="na-link" placeholder="https://..."></div>
+      </div>
+      <div class="form-row full"><div class="form-group"><label>Notas de Preparação</label><textarea id="na-notas" placeholder="O que precisa ser preparado..."></textarea></div></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('nova-agenda')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveAgenda()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Salvar Evento</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-novo-cliente">
+  <div class="modal">
+    <div class="modal-header"><h3><i class="ti ti-user-plus" style="margin-right:6px" aria-hidden="true"></i>Novo Cliente</h3><button class="action-btn" onclick="closeModal('novo-cliente')"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>ID Cliente *</label><input id="nc-id" placeholder="CLI006"></div>
+        <div class="form-group"><label>Nome / Razão Social *</label><input id="nc-nome" placeholder="Nome completo"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>CPF/CNPJ</label><input id="nc-doc" placeholder="000.000.000-00"></div>
+        <div class="form-group"><label>Tipo</label><select id="nc-tipo"><option value="PF">PF (Pessoa Física)</option><option value="PJ">PJ (Pessoa Jurídica)</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Telefone</label><input id="nc-tel" placeholder="(11) 99999-9999"></div>
+        <div class="form-group"><label>E-mail</label><input id="nc-email" placeholder="email@exemplo.com"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Advogado Responsável</label><select id="nc-adv"><option>Dra. Ana Costa</option><option>Dr. Carlos Lima</option><option>Dra. Lucia Melo</option><option>Dr. Paulo Reis</option><option>Dra. Clara Rocha</option></select></div>
+        <div class="form-group"><label>Observações</label><input id="nc-obs" placeholder="Notas..."></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('novo-cliente')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveCliente()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Salvar Cliente</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-novo-fin">
+  <div class="modal">
+    <div class="modal-header"><h3><i class="ti ti-currency-dollar" style="margin-right:6px" aria-hidden="true"></i>Novo Lançamento Financeiro</h3><button class="action-btn" onclick="closeModal('novo-fin')"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>Data *</label><input id="nf-data" type="date"></div>
+        <div class="form-group"><label>Tipo *</label><select id="nf-tipo"><option value="">Selecione</option><option>Honorários</option><option>Custa Processual</option><option>Depósito Recursal</option><option>Honorário Pericial</option><option>Reembolso</option><option>Outro</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Processo</label><input id="nf-proc" placeholder="Nº do processo" list="proc-list"></div>
+        <div class="form-group"><label>Cliente</label><input id="nf-cli" placeholder="Nome do cliente"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Valor (R$) *</label><input id="nf-val" type="number" placeholder="0"></div>
+        <div class="form-group"><label>Status</label><select id="nf-status"><option>Pendente</option><option>Pago</option><option>Vencido</option><option>Parcial</option><option>Cancelado</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Vencimento</label><input id="nf-venc" type="date"></div>
+        <div class="form-group"><label>Descrição</label><input id="nf-desc" placeholder="Descrição do lançamento"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('novo-fin')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveFinanceiro()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-nova-mov">
+  <div class="modal">
+    <div class="modal-header"><h3><i class="ti ti-activity" style="margin-right:6px" aria-hidden="true"></i>Nova Movimentação</h3><button class="action-btn" onclick="closeModal('nova-mov')"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>Data *</label><input id="nm-data" type="date"></div>
+        <div class="form-group"><label>Processo *</label><input id="nm-proc" placeholder="Nº do processo" list="proc-list"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Tipo *</label><select id="nm-tipo"><option value="">Selecione</option><option>Petição</option><option>Despacho</option><option>Decisão</option><option>Acórdão</option><option>Sentença</option><option>Intimação</option><option>Citação</option><option>Recurso</option><option>Protocolo</option><option>Audiência</option><option>Acordo</option><option>Pagamento</option><option>Outro</option></select></div>
+        <div class="form-group"><label>Responsável</label><select id="nm-resp"><option>Dra. Ana Costa</option><option>Dr. Carlos Lima</option><option>Dra. Lucia Melo</option><option>Dr. Paulo Reis</option><option>Dra. Clara Rocha</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Valor (R$)</label><input id="nm-val" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row full"><div class="form-group"><label>Descrição *</label><textarea id="nm-desc" placeholder="Descreva a movimentação..."></textarea></div></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('nova-mov')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveMovimentacao()"><i class="ti ti-device-floppy" aria-hidden="true"></i> Salvar</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="proc-list"></datalist>
+<div class="notification" id="notif"></div>
+
+<script>
+// ── Supabase ──────────────────────────────────────────────────────────────
+let sb = null;
+let cache = { processos:[], agenda:[], clientes:[], financeiro:[], movimentacoes:[] };
+let aiHistory = [];
+
+const CRED_KEY = 'juris_erp_creds';
+
+function getSavedCreds() {
+  try { return JSON.parse(localStorage.getItem(CRED_KEY)||'null'); } catch(e){ return null; }
+}
+function saveCreds(url, key) {
+  localStorage.setItem(CRED_KEY, JSON.stringify({url, key}));
+}
+function disconnectDB() {
+  if(confirm('Desconectar do banco e voltar à tela de configuração?')) {
+    localStorage.removeItem(CRED_KEY);
+    location.reload();
+  }
+}
+
+async function connectSupabase() {
+  const url = document.getElementById('sb-url').value.trim();
+  const key = document.getElementById('sb-key').value.trim();
+  const errEl = document.getElementById('setup-error');
+  errEl.style.display = 'none';
+  if(!url || !key) { errEl.textContent='Preencha a URL e a chave.'; errEl.style.display='block'; return; }
+  try {
+    sb = supabase.createClient(url, key);
+    const { data, error } = await sb.from('processos').select('id').limit(1);
+    if(error) throw error;
+    saveCreds(url, key);
+    document.getElementById('cfg-sb-url').textContent = url;
+    await initApp();
+  } catch(e) {
+    errEl.textContent = 'Erro de conexão: ' + (e.message||'verifique URL e chave.');
+    errEl.style.display='block';
+  }
+}
+
+async function initApp() {
+  document.getElementById('setup-screen').style.display='none';
+  document.getElementById('app').style.display='flex';
+  showLoading(true);
+  await loadAllData();
+  showLoading(false);
+  renderDashboard();
+  updateBadges();
+}
+
+// ── Data Loading ──────────────────────────────────────────────────────────
+async function loadAllData() {
+  try {
+    const [p, a, c, f, m] = await Promise.all([
+      sb.from('processos').select('*').order('created_at', {ascending:false}),
+      sb.from('agenda').select('*').order('data', {ascending:true}),
+      sb.from('clientes').select('*').order('nome'),
+      sb.from('financeiro').select('*').order('data', {ascending:false}),
+      sb.from('movimentacoes').select('*').order('data', {ascending:false}),
+    ]);
+    cache.processos = p.data||[];
+    cache.agenda = a.data||[];
+    cache.clientes = c.data||[];
+    cache.financeiro = f.data||[];
+    cache.movimentacoes = m.data||[];
+    updateProcList();
+    return true;
+  } catch(e) {
+    notify('Erro ao carregar dados: '+e.message,'error'); return false;
+  }
+}
+
+function updateProcList() {
+  document.getElementById('proc-list').innerHTML = cache.processos.map(p=>`<option value="${p.id}">`).join('');
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+const today = new Date(); today.setHours(0,0,0,0);
+function daysDiff(d) { if(!d) return null; const t=new Date(d); t.setHours(12); return Math.round((t-today)/(86400000)); }
+function fmtDate(d) { if(!d) return '—'; const dt=new Date(d); dt.setHours(12); return dt.toLocaleDateString('pt-BR'); }
+function fmtVal(v) { return v!=null?(+v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'—'; }
+function showLoading(b) { document.getElementById('loading').classList[b?'add':'remove']('show'); }
+
+function statusTag(s) {
+  const m={'Em Andamento':'<span class="tag tag-blue"><span class="sdot" style="background:#8b97ff"></span>Em Andamento</span>','Aguardando':'<span class="tag tag-amber"><span class="sdot" style="background:#fbbf24"></span>Aguardando</span>','Suspenso':'<span class="tag tag-gray"><span class="sdot" style="background:var(--muted)"></span>Suspenso</span>','Encerrado':'<span class="tag tag-green"><span class="sdot" style="background:#4ade80"></span>Encerrado</span>','Arquivado':'<span class="tag tag-purple"><span class="sdot" style="background:#c084fc"></span>Arquivado</span>','Agendado':'<span class="tag tag-blue">Agendado</span>','Realizado':'<span class="tag tag-green">Realizado</span>','Cancelado':'<span class="tag tag-red">Cancelado</span>','Aguardando Confirmação':'<span class="tag tag-amber">Ag. Confirmação</span>','Pago':'<span class="tag tag-green">Pago</span>','Pendente':'<span class="tag tag-amber">Pendente</span>','Vencido':'<span class="tag tag-red">Vencido</span>'};
+  return m[s]||`<span class="tag tag-gray">${s||'—'}</span>`;
+}
+function diasTag(d) {
+  if(d===null||d===undefined) return '—';
+  if(isNaN(d)) return '—';
+  if(d<0) return `<span class="dias-crit">${d}d (Vencido!)</span>`;
+  if(d<=7) return `<span class="dias-crit">${d}d</span>`;
+  if(d<=15) return `<span class="dias-warn">${d}d</span>`;
+  return `<span class="dias-ok">${d}d</span>`;
+}
+function prioTag(p) {
+  if(!p) return '—';
+  if(p.includes('Alta')) return `<span class="tag tag-red">${p}</span>`;
+  if(p.includes('Média')) return `<span class="tag tag-amber">${p}</span>`;
+  return `<span class="tag tag-green">${p}</span>`;
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  const titles={dashboard:'Dashboard',processos:'Processos',agenda:'Agenda',prazos:'Controle de Prazos',clientes:'Clientes',financeiro:'Financeiro',movimentacoes:'Movimentações',config:'Configurações'};
+  document.getElementById('page-title').textContent=titles[p]||p;
+  const nav=document.querySelectorAll('.nav-item');
+  const map={dashboard:'dashboard',processos:'processos',agenda:'agenda',prazos:'prazos',clientes:'clientes',financeiro:'financeiro',movimentacoes:'movimentações',config:'config'};
+  nav.forEach(x=>{if(x.textContent.toLowerCase().includes((map[p]||p).substring(0,5))) x.classList.add('active');});
+  if(p==='processos') renderProcessos();
+  if(p==='agenda') renderAgenda();
+  if(p==='prazos') renderPrazos();
+  if(p==='clientes') renderClientes();
+  if(p==='financeiro') renderFinanceiro();
+  if(p==='movimentacoes') renderMovimentacoes();
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────
+function renderDashboard() {
+  const total=cache.processos.length;
+  const ativos=cache.processos.filter(p=>p.status==='Em Andamento').length;
+  const enc=cache.processos.filter(p=>p.status==='Encerrado').length;
+  const criticos=cache.processos.filter(p=>p.prazo&&daysDiff(p.prazo)<=7&&daysDiff(p.prazo)>=0&&p.status!=='Encerrado').length;
+  document.getElementById('kpi-total').textContent=total;
+  document.getElementById('kpi-ativos').textContent=ativos;
+  document.getElementById('kpi-criticos').textContent=criticos;
+  document.getElementById('kpi-encerrados').textContent=enc;
+  if(total>0) {
+    document.getElementById('kpi-ativos-pct').textContent=Math.round(ativos/total*100)+'% do total';
+    document.getElementById('kpi-enc-pct').textContent=Math.round(enc/total*100)+'% do total';
+    document.getElementById('kpi-crit-label').textContent=criticos>0?'Requer atenção imediata':'Nenhum prazo urgente';
+  }
+  const sorted=[...cache.processos].filter(p=>p.prazo&&p.status!=='Encerrado').sort((a,b)=>daysDiff(a.prazo)-daysDiff(b.prazo));
+  document.getElementById('dash-prazos').innerHTML=sorted.slice(0,5).map(p=>{
+    const d=daysDiff(p.prazo);
+    return `<tr><td style="font-size:11px;font-family:monospace">${p.id.substring(0,14)}...</td><td><span class="tag tag-teal" style="font-size:10px">${p.tipo||'—'}</span></td><td style="font-size:11px">${fmtDate(p.prazo)}</td><td>${diasTag(d)}</td><td style="font-size:11px">${(p.resp||'').split(' ').pop()}</td></tr>`;
+  }).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">Nenhum prazo pendente</td></tr>';
+  const counts={};
+  cache.processos.forEach(p=>{counts[p.status]=(counts[p.status]||0)+1;});
+  const clrs={'Em Andamento':'#8b97ff','Aguardando':'#fbbf24','Suspenso':'#8b90a0','Encerrado':'#4ade80','Arquivado':'#c084fc'};
+  document.getElementById('status-chart').innerHTML=Object.entries(counts).map(([s,n])=>{
+    const pct=total?Math.round(n/total*100):0;
+    return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span>${statusTag(s)}</span><span style="color:var(--muted)">${n} (${pct}%)</span></div><div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${clrs[s]||'var(--accent)'}"></div></div></div>`;
+  }).join('');
+  document.getElementById('dash-movs').innerHTML=cache.movimentacoes.slice(0,5).map(m=>`<tr><td style="font-size:11px">${fmtDate(m.data)}</td><td style="font-size:11px;font-family:monospace">${(m.proc||'').substring(0,14)}...</td><td><span class="tag tag-purple" style="font-size:10px">${m.tipo}</span></td><td style="font-size:11px">${m.descricao}</td><td style="font-size:11px">${(m.resp||'').split(' ').pop()}</td></tr>`).join('');
+}
+
+// ── Processos ─────────────────────────────────────────────────────────────
+function renderProcessos() {
+  const fs=document.getElementById('f-status').value,ft=document.getElementById('f-tipo').value,fp=document.getElementById('f-prio').value,fr=document.getElementById('f-resp').value;
+  const q=document.getElementById('global-search').value.toLowerCase();
+  let data=cache.processos.filter(p=>(!fs||p.status===fs)&&(!ft||p.tipo===ft)&&(!fp||p.prio===fp)&&(!fr||p.resp===fr)&&(!q||JSON.stringify(p).toLowerCase().includes(q)));
+  const resps=[...new Set(cache.processos.map(p=>p.resp).filter(Boolean))];
+  const sel=document.getElementById('f-resp');const cv=sel.value;
+  sel.innerHTML='<option value="">Todos os Responsáveis</option>'+resps.map(r=>`<option${r===cv?' selected':''}>${r}</option>`).join('');
+  document.getElementById('proc-tbody').innerHTML=data.map(p=>{
+    const d=daysDiff(p.prazo);
+    return `<tr><td><span style="font-family:monospace;font-size:11px">${p.id}</span>${p.link?`<br><a href="${p.link}" class="proc-link" target="_blank"><i class="ti ti-external-link" aria-hidden="true"></i> Portal</a>`:''}</td><td>${p.autor}</td><td>${p.reu}</td><td><span class="tag tag-teal">${p.tipo||'—'}</span></td><td style="text-align:right">${fmtVal(p.valor)}</td><td>${statusTag(p.status)}</td><td>${fmtDate(p.prazo)}</td><td>${diasTag(d)}</td><td>${prioTag(p.prio)}</td><td style="font-size:11px">${p.resp||'—'}</td><td style="font-size:11px">${p.fase||'—'}</td><td><button class="action-btn" onclick="editProcesso('${p.id}')" title="Editar"><i class="ti ti-edit" aria-hidden="true"></i></button><button class="action-btn" onclick="aiAnalyze('${p.id}')" title="IA"><i class="ti ti-robot" aria-hidden="true"></i></button><button class="action-btn" onclick="deleteProcesso('${p.id}')" title="Excluir" style="color:var(--red)"><i class="ti ti-trash" aria-hidden="true"></i></button></td></tr>`;
+  }).join('')||'<tr><td colspan="12" class="empty-state"><i class="ti ti-files-off" aria-hidden="true"></i>Nenhum processo encontrado</td></tr>';
+}
+
+// ── Agenda ────────────────────────────────────────────────────────────────
+function renderAgenda() {
+  document.getElementById('agenda-tbody').innerHTML=cache.agenda.map(a=>{
+    const d=daysDiff(a.data);
+    return `<tr><td>${fmtDate(a.data)}</td><td>${a.hora||'—'}</td><td style="font-size:11px;font-family:monospace">${a.proc||'—'}</td><td><span class="tag tag-purple">${a.tipo}</span></td><td style="font-size:11px">${a.local||'—'}</td><td style="font-size:11px">${a.resp||'—'}</td><td>${diasTag(d)}</td><td>${statusTag(a.status)}</td><td style="font-size:16px;text-align:center">${a.prep||'⏳'}</td><td><button class="action-btn" onclick="togglePrep('${a.id}','${a.prep}')" title="Alternar preparação"><i class="ti ti-check" aria-hidden="true"></i></button><button class="action-btn" onclick="deleteAgenda('${a.id}')" style="color:var(--red)" title="Excluir"><i class="ti ti-trash" aria-hidden="true"></i></button></td></tr>`;
+  }).join('')||'<tr><td colspan="10" class="empty-state"><i class="ti ti-calendar-off" aria-hidden="true"></i>Nenhum evento cadastrado</td></tr>';
+}
+
+// ── Prazos ────────────────────────────────────────────────────────────────
+function renderPrazos() {
+  const data=cache.processos.filter(p=>p.prazo&&p.status!=='Encerrado'&&p.status!=='Arquivado').sort((a,b)=>daysDiff(a.prazo)-daysDiff(b.prazo));
+  let crit=0,atenc=0,ok=0;
+  document.getElementById('prazo-tbody').innerHTML=data.map(p=>{
+    const d=daysDiff(p.prazo);let urg,urgClass;
+    if(d===null){return '';}
+    if(d<=7){urg='🔴 Crítico';urgClass='tag-red';crit++;}else if(d<=15){urg='🟡 Atenção';urgClass='tag-amber';atenc++;}else{urg='🟢 OK';urgClass='tag-green';ok++;}
+    return `<tr><td><span class="tag ${urgClass}">${urg}</span></td><td style="font-size:11px;font-family:monospace">${p.id}</td><td>${p.autor}</td><td><span class="tag tag-teal">${p.tipo||'—'}</span></td><td>${fmtDate(p.prazo)}</td><td>${diasTag(d)}</td><td style="font-size:11px">${p.resp||'—'}</td><td>${statusTag(p.status)}</td><td><button class="action-btn" onclick="aiAnalyze('${p.id}')" title="Analisar com IA"><i class="ti ti-robot" aria-hidden="true"></i></button></td></tr>`;
+  }).join('')||'<tr><td colspan="9" class="empty-state"><i class="ti ti-check" aria-hidden="true"></i>Nenhum prazo pendente</td></tr>';
+  document.getElementById('p-crit').textContent=crit;
+  document.getElementById('p-atenc').textContent=atenc;
+  document.getElementById('p-ok').textContent=ok;
+}
+
+// ── Clientes ──────────────────────────────────────────────────────────────
+function renderClientes() {
+  document.getElementById('cli-tbody').innerHTML=cache.clientes.map(c=>{
+    const procs=cache.processos.filter(p=>p.autor===c.nome||p.reu===c.nome);
+    const ativos=procs.filter(p=>p.status==='Em Andamento').length;
+    const total=procs.reduce((s,p)=>s+(+p.valor||0),0);
+    return `<tr><td><span class="tag tag-gray">${c.id}</span></td><td style="font-weight:500">${c.nome}</td><td style="font-size:11px;font-family:monospace">${c.cpfcnpj||'—'}</td><td><span class="tag ${c.tipo==='PJ'?'tag-purple':'tag-teal'}">${c.tipo||'—'}</span></td><td style="font-size:11px">${c.tel||'—'}<br><span style="color:var(--muted)">${c.email||''}</span></td><td style="font-size:11px">${c.adv||'—'}</td><td style="text-align:center"><span class="tag tag-blue">${procs.length} (${ativos} ativos)</span></td><td style="text-align:right">${fmtVal(total)}</td><td><button class="action-btn" onclick="deleteCliente('${c.id}')" style="color:var(--red)" title="Excluir"><i class="ti ti-trash" aria-hidden="true"></i></button></td></tr>`;
+  }).join('')||'<tr><td colspan="9" class="empty-state"><i class="ti ti-users-off" aria-hidden="true"></i>Nenhum cliente cadastrado</td></tr>';
+}
+
+// ── Financeiro ────────────────────────────────────────────────────────────
+function renderFinanceiro() {
+  const hon=cache.financeiro.filter(f=>f.tipo==='Honorários').reduce((s,f)=>s+(+f.valor),0);
+  const cus=cache.financeiro.filter(f=>f.tipo==='Custa Processual').reduce((s,f)=>s+(+f.valor),0);
+  const pend=cache.financeiro.filter(f=>f.status==='Pendente').reduce((s,f)=>s+(+f.valor),0);
+  const tot=cache.financeiro.reduce((s,f)=>s+(+f.valor),0);
+  document.getElementById('fin-honorarios').textContent=fmtVal(hon);
+  document.getElementById('fin-custas').textContent=fmtVal(cus);
+  document.getElementById('fin-pendente').textContent=fmtVal(pend);
+  document.getElementById('fin-total').textContent=fmtVal(tot);
+  document.getElementById('fin-tbody').innerHTML=cache.financeiro.map(f=>`<tr><td>${fmtDate(f.data)}</td><td style="font-size:11px;font-family:monospace">${(f.proc||'').substring(0,20)}${f.proc&&f.proc.length>20?'...':''}</td><td>${f.cliente||'—'}</td><td><span class="tag tag-teal">${f.tipo||'—'}</span></td><td>${f.descricao||'—'}</td><td style="text-align:right;font-weight:600">${fmtVal(f.valor)}</td><td>${fmtDate(f.venc)}</td><td>${statusTag(f.status)}</td><td><button class="action-btn" onclick="deleteFin('${f.id}')" style="color:var(--red)" title="Excluir"><i class="ti ti-trash" aria-hidden="true"></i></button></td></tr>`).join('');
+}
+
+// ── Movimentações ─────────────────────────────────────────────────────────
+function renderMovimentacoes() {
+  document.getElementById('mov-tbody').innerHTML=cache.movimentacoes.map(m=>`<tr><td>${fmtDate(m.data)}</td><td style="font-size:11px;font-family:monospace">${(m.proc||'').substring(0,20)}...</td><td><span class="tag tag-purple">${m.tipo}</span></td><td>${m.descricao}</td><td style="font-size:11px">${m.resp||'—'}</td><td>${m.valor?fmtVal(m.valor):'—'}</td><td><button class="action-btn" onclick="deleteMov('${m.id}')" style="color:var(--red)" title="Excluir"><i class="ti ti-trash" aria-hidden="true"></i></button></td></tr>`).join('');
+}
+
+// ── Badges ────────────────────────────────────────────────────────────────
+function updateBadges() {
+  const crit=cache.processos.filter(p=>p.prazo&&daysDiff(p.prazo)<=7&&daysDiff(p.prazo)>=0&&p.status!=='Encerrado').length;
+  document.getElementById('badge-prazos').textContent=crit;
+  document.getElementById('badge-proc').textContent=cache.processos.length;
+  document.getElementById('badge-agenda').textContent=cache.agenda.filter(a=>{const d=daysDiff(a.data);return d!==null&&d>=0&&d<=30;}).length;
+}
+
+// ── Modals ────────────────────────────────────────────────────────────────
+function showModal(id) { document.getElementById('modal-'+id).classList.add('open'); }
+function closeModal(id) { document.getElementById('modal-'+id).classList.remove('open'); }
+
+// ── CRUD Processos ────────────────────────────────────────────────────────
+async function saveProcesso() {
+  const num=document.getElementById('np-num').value.trim();
+  const autor=document.getElementById('np-autor').value.trim();
+  if(!num||!autor){notify('Preencha os campos obrigatórios','error');return;}
+  const editId=document.getElementById('np-edit-id').value;
+  const rec={id:num,autor,reu:document.getElementById('np-reu').value,vara:document.getElementById('np-vara').value,tipo:document.getElementById('np-tipo').value,valor:+document.getElementById('np-valor').value||0,status:document.getElementById('np-status').value,prazo:document.getElementById('np-prazo').value||null,resp:document.getElementById('np-resp').value,prio:document.getElementById('np-prio').value,link:document.getElementById('np-link').value,obs:document.getElementById('np-obs').value,dist:document.getElementById('np-dist').value||null,fase:document.getElementById('np-fase').value,updated_at:new Date().toISOString()};
+  document.getElementById('proc-save-btn').disabled=true;
+  try {
+    const {error}=editId?await sb.from('processos').update(rec).eq('id',editId):await sb.from('processos').upsert(rec);
+    if(error) throw error;
+    await loadAllData(); renderDashboard(); updateBadges();
+    closeModal('novo-processo');
+    notify(editId?'Processo atualizado!':'Processo salvo!','success');
+    clearProcForm();
+  } catch(e){notify('Erro: '+e.message,'error');}
+  document.getElementById('proc-save-btn').disabled=false;
+}
+function clearProcForm(){['np-num','np-autor','np-reu','np-vara','np-valor','np-prazo','np-link','np-obs','np-dist'].forEach(id=>document.getElementById(id).value='');document.getElementById('np-edit-id').value='';document.getElementById('proc-modal-title').textContent='Novo Processo';}
+function editProcesso(id){const p=cache.processos.find(x=>x.id===id);if(!p)return;document.getElementById('np-edit-id').value=id;document.getElementById('np-num').value=p.id;document.getElementById('np-autor').value=p.autor;document.getElementById('np-reu').value=p.reu||'';document.getElementById('np-vara').value=p.vara||'';document.getElementById('np-tipo').value=p.tipo||'';document.getElementById('np-valor').value=p.valor||0;document.getElementById('np-status').value=p.status||'Em Andamento';document.getElementById('np-prazo').value=p.prazo||'';document.getElementById('np-prio').value=p.prio||'🟡 Média';document.getElementById('np-link').value=p.link||'';document.getElementById('np-obs').value=p.obs||'';document.getElementById('np-dist').value=p.dist||'';document.getElementById('np-fase').value=p.fase||'';document.getElementById('proc-modal-title').textContent='Editar Processo';showModal('novo-processo');}
+async function deleteProcesso(id){if(!confirm('Excluir este processo?'))return;const{error}=await sb.from('processos').delete().eq('id',id);if(error){notify('Erro: '+error.message,'error');return;}await loadAllData();renderProcessos();renderDashboard();updateBadges();notify('Processo excluído','success');}
+
+// ── CRUD Agenda ───────────────────────────────────────────────────────────
+async function saveAgenda(){const data=document.getElementById('na-data').value,proc=document.getElementById('na-proc').value;if(!data||!proc){notify('Preencha data e processo','error');return;}const rec={data,hora:document.getElementById('na-hora').value,proc,parte:document.getElementById('na-parte').value,tipo:document.getElementById('na-tipo').value,local:document.getElementById('na-local').value,resp:document.getElementById('na-resp').value,status:'Agendado',prep:'⏳',link:document.getElementById('na-link').value,notas:document.getElementById('na-notas').value};const{error}=await sb.from('agenda').insert(rec);if(error){notify('Erro: '+error.message,'error');return;}await loadAllData();renderAgenda();updateBadges();closeModal('nova-agenda');notify('Evento salvo!','success');}
+async function togglePrep(id,curr){const novo=curr==='✅'?'⏳':'✅';await sb.from('agenda').update({prep:novo}).eq('id',id);await loadAllData();renderAgenda();notify('Preparação atualizada','success');}
+async function deleteAgenda(id){if(!confirm('Excluir este evento?'))return;await sb.from('agenda').delete().eq('id',id);await loadAllData();renderAgenda();updateBadges();notify('Evento removido','success');}
+
+// ── CRUD Clientes ─────────────────────────────────────────────────────────
+async function saveCliente(){const id=document.getElementById('nc-id').value.trim(),nome=document.getElementById('nc-nome').value.trim();if(!id||!nome){notify('Preencha ID e nome','error');return;}const rec={id,nome,cpfcnpj:document.getElementById('nc-doc').value,tipo:document.getElementById('nc-tipo').value,tel:document.getElementById('nc-tel').value,email:document.getElementById('nc-email').value,adv:document.getElementById('nc-adv').value,obs:document.getElementById('nc-obs').value};const{error}=await sb.from('clientes').upsert(rec);if(error){notify('Erro: '+error.message,'error');return;}await loadAllData();renderClientes();closeModal('novo-cliente');notify('Cliente salvo!','success');}
+async function deleteCliente(id){if(!confirm('Excluir este cliente?'))return;await sb.from('clientes').delete().eq('id',id);await loadAllData();renderClientes();notify('Cliente removido','success');}
+
+// ── CRUD Financeiro ───────────────────────────────────────────────────────
+async function saveFinanceiro(){const data=document.getElementById('nf-data').value,tipo=document.getElementById('nf-tipo').value;if(!data||!tipo){notify('Preencha os campos obrigatórios','error');return;}const rec={data,tipo,proc:document.getElementById('nf-proc').value,cliente:document.getElementById('nf-cli').value,valor:+document.getElementById('nf-val').value||0,status:document.getElementById('nf-status').value,venc:document.getElementById('nf-venc').value||null,descricao:document.getElementById('nf-desc').value};const{error}=await sb.from('financeiro').insert(rec);if(error){notify('Erro: '+error.message,'error');return;}await loadAllData();renderFinanceiro();closeModal('novo-fin');notify('Lançamento salvo!','success');}
+async function deleteFin(id){if(!confirm('Excluir este lançamento?'))return;await sb.from('financeiro').delete().eq('id',id);await loadAllData();renderFinanceiro();notify('Removido','success');}
+
+// ── CRUD Movimentações ────────────────────────────────────────────────────
+async function saveMovimentacao(){const data=document.getElementById('nm-data').value,proc=document.getElementById('nm-proc').value,tipo=document.getElementById('nm-tipo').value,desc=document.getElementById('nm-desc').value;if(!data||!proc||!tipo||!desc){notify('Preencha os campos obrigatórios','error');return;}const rec={data,proc,tipo,descricao:desc,resp:document.getElementById('nm-resp').value,valor:+document.getElementById('nm-val').value||0};const{error}=await sb.from('movimentacoes').insert(rec);if(error){notify('Erro: '+error.message,'error');return;}await loadAllData();renderMovimentacoes();renderDashboard();closeModal('nova-mov');notify('Movimentação registrada!','success');}
+async function deleteMov(id){if(!confirm('Excluir esta movimentação?'))return;await sb.from('movimentacoes').delete().eq('id',id);await loadAllData();renderMovimentacoes();notify('Removido','success');}
+
+// ── Misc ──────────────────────────────────────────────────────────────────
+function globalSearch(q){if(document.getElementById('page-processos').classList.contains('active'))renderProcessos();}
+function exportData(){const blob=new Blob([JSON.stringify(cache,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='juris_erp_'+new Date().toISOString().split('T')[0]+'.json';a.click();notify('Dados exportados!','success');}
+function saveConfig(){notify('Configurações salvas!','success');}
+function openLink(url){window.open(url,'_blank');}
+function notify(msg,type='success'){const el=document.getElementById('notif');el.innerHTML=`<i class="ti ti-${type==='success'?'check':'alert-circle'}" style="color:var(--${type==='success'?'green':'red'})" aria-hidden="true"></i> ${msg}`;el.className=`notification show ${type}`;setTimeout(()=>el.classList.remove('show'),3500);}
+
+// ── AI ────────────────────────────────────────────────────────────────────
+function buildContext(){const today2=new Date().toLocaleDateString('pt-BR');const ps=cache.processos.map(p=>{const d=daysDiff(p.prazo);return `- ${p.id}: ${p.autor} vs ${p.reu} | ${p.tipo} | ${p.status} | Prazo: ${p.prazo||'N/A'} (${d!==null?d+'d':'s/prazo'}) | R$${p.valor} | Fase: ${p.fase||'N/A'} | Resp: ${p.resp}`;}).join('\n');return `Você é um assistente jurídico especializado. Data de hoje: ${today2}.\n\nCARTEIRA:\n${ps}\n\nESTATÍSTICAS:\n- Total: ${cache.processos.length}\n- Em Andamento: ${cache.processos.filter(p=>p.status==='Em Andamento').length}\n- Críticos (<=7d): ${cache.processos.filter(p=>p.prazo&&daysDiff(p.prazo)<=7&&daysDiff(p.prazo)>=0&&p.status!=='Encerrado').length}\n\nResponda de forma concisa e prática em português. Use emojis quando útil.`;}
+async function sendAI(){const input=document.getElementById('ai-input');const msg=input.value.trim();if(!msg)return;input.value='';const msgs=document.getElementById('ai-msgs');msgs.innerHTML+=`<div class="ai-msg user">${msg}</div>`;const lid='load'+Date.now();msgs.innerHTML+=`<div class="ai-msg assistant loading" id="${lid}"><span class="dot-anim"><span>•</span><span>•</span><span>•</span></span></div>`;msgs.scrollTop=msgs.scrollHeight;document.getElementById('ai-send-btn').disabled=true;aiHistory.push({role:'user',content:msg});try{const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,system:buildContext(),messages:aiHistory})});const data=await res.json();const reply=data.content?.[0]?.text||'Desculpe, erro na resposta.';aiHistory.push({role:'assistant',content:reply});document.getElementById(lid).outerHTML=`<div class="ai-msg assistant">${reply.replace(/\n/g,'<br>')}</div>`;}catch(e){document.getElementById(lid).outerHTML=`<div class="ai-msg assistant" style="color:var(--red)">Erro ao conectar à IA.</div>`;}msgs.scrollTop=msgs.scrollHeight;document.getElementById('ai-send-btn').disabled=false;if(aiHistory.length>20)aiHistory=aiHistory.slice(-16);}
+function aiKeydown(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAI();}}
+function aiQuick(q){document.getElementById('ai-input').value=q;sendAI();}
+function clearAI(){aiHistory=[];document.getElementById('ai-msgs').innerHTML='<div class="ai-msg assistant">Conversa reiniciada. Como posso ajudar?</div>';}
+function aiAnalyze(id){const p=cache.processos.find(x=>x.id===id);if(!p)return;const d=daysDiff(p.prazo);document.getElementById('ai-input').value=`Analise o processo ${id} (${p.autor} vs ${p.reu}, ${p.tipo}, ${p.status}, prazo em ${d}d, valor R$${p.valor}). Quais são os riscos e próximas ações?`;sendAI();}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+(async()=>{
+  const creds=getSavedCreds();
+  if(creds&&creds.url&&creds.key){
+    sb=supabase.createClient(creds.url,creds.key);
+    document.getElementById('cfg-sb-url').textContent=creds.url;
+    await initApp();
+  }
+})();
+</script>
+</body>
+</html>
